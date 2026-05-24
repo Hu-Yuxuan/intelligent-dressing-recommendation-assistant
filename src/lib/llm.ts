@@ -33,25 +33,29 @@ interface CallOptions {
   timeoutMs?: number;
 }
 
-const BASE_URL = process.env.LLM_BASE_URL ?? "https://open.bigmodel.cn/api/paas/v4";
-const API_KEY = process.env.LLM_API_KEY ?? "";
-const VL_MODEL = process.env.LLM_MODEL_ID ?? "glm-5v-turbo";
-const TEXT_MODEL = process.env.LLM_TEXT_MODEL_ID ?? "glm-4-plus";
+const getEnv = () => ({
+  baseUrl: process.env.LLM_BASE_URL ?? "https://open.bigmodel.cn/api/paas/v4",
+  apiKey: process.env.LLM_API_KEY ?? "",
+  vlModel: process.env.LLM_MODEL_ID ?? "glm-5v-turbo",
+  textModel: process.env.LLM_TEXT_MODEL_ID ?? "glm-4.7",
+});
 
 export function isLLMConfigured(): boolean {
-  return !!API_KEY;
+  return !!getEnv().apiKey;
 }
 
 export function getModels() {
-  return { vlModel: VL_MODEL, textModel: TEXT_MODEL };
+  const e = getEnv();
+  return { vlModel: e.vlModel, textModel: e.textModel };
 }
 
 export async function callChat(opts: CallOptions): Promise<string> {
-  if (!API_KEY) {
+  const env = getEnv();
+  if (!env.apiKey) {
     throw new Error("LLM_API_KEY 未配置");
   }
-  const url = `${BASE_URL}/chat/completions`;
-  const model = opts.model ?? TEXT_MODEL;
+  const url = `${env.baseUrl}/chat/completions`;
+  const model = opts.model ?? env.textModel;
 
   const payload: Record<string, unknown> = {
     model,
@@ -91,7 +95,7 @@ export async function callChat(opts: CallOptions): Promise<string> {
     const res = await fetch(url, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${API_KEY}`,
+        Authorization: `Bearer ${env.apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),

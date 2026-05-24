@@ -27,7 +27,7 @@ function ensureStream() {
       stream = null;
     });
     // 启动标记
-    stream.write(`\n========== Server started at ${new Date().toISOString()} ==========\n`);
+    stream.write(`\n========== Server started at ${ts()} ==========\n`);
   } catch (e) {
     console.error("[logger] init failed:", e);
     stream = null;
@@ -36,7 +36,11 @@ function ensureStream() {
 }
 
 function ts() {
-  return new Date().toISOString().replace("T", " ").replace("Z", "");
+  // 北京时间 (UTC+8)，格式：YYYY-MM-DD HH:mm:ss.SSS
+  const d = new Date();
+  const bj = new Date(d.getTime() + 8 * 60 * 60 * 1000);
+  const iso = bj.toISOString(); // 2026-05-24T10:32:33.012Z
+  return iso.slice(0, 10) + " " + iso.slice(11, 23);
 }
 
 function format(level: string, args: unknown[]): string {

@@ -1,4 +1,5 @@
 import type { Scene, StylePreference, UserProfile } from "./types";
+import type { OutfitRule } from "./knowledge/types";
 
 const SCENE_LABEL: Record<Scene, string> = {
   commute: "通勤",
@@ -98,13 +99,34 @@ export function buildOutfitPrompt(args: {
   profile: UserProfile;
   scene: Scene;
   styles: StylePreference[];
+  knowledge?: OutfitRule[];
 }): string {
-  const { reportJSON, profile, scene, styles } = args;
+  const { reportJSON, profile, scene, styles, knowledge } = args;
 
   const styleHint =
     !styles.length || styles.includes("any")
       ? "请你自由选择 3 种最适合用户的经典风格"
       : `用户偏好风格：${styles.map((s) => STYLE_LABEL[s]).join("、")}。请基于这些偏好生成 3 套，若数量不足可补充其他风格`;
+
+  // 把检索到的知识库规则注入 prompt
+  const knowledgeBlock = knowledge && knowledge.length > 0
+    ? `
+
+【穿搭知识库 · 已为你匹配以下经验法则】
+${knowledge
+  .map((r, idx) => {
+    const items = r.itemSuggestions?.slice(0, 4).join(" / ") ?? "";
+    const anti = r.antiPatterns?.slice(0, 2).join(" / ") ?? "";
+    return `[${idx + 1}] ${r.rule}
+    · 原理：${r.reasoning}${items ? `
+    · 推荐：${items}` : ""}${anti ? `
+    · 避免：${anti}` : ""}`;
+  })
+  .join("\n")}
+
+请把上述经验法则融入到你的搭配设计中，但不要机械引用，要内化为推荐理由。
+`
+    : "";
 
   return `你是一位专业的造型师。基于下面的"个人形象报告"与"场景需求"，为用户生成 3 套不同风格的完整穿搭方案。
 
@@ -119,13 +141,13 @@ ${styleHint}
 
 【用户性别与年龄】
 ${GENDER_LABEL[profile.gender]} · ${profile.ageRange}
-
+${knowledgeBlock}
 【任务要求】
 1. 输出 3 套搭配，3 套的风格必须不同；
 2. 每套必须能解决用户的体型问题（参考报告中的 improvements）；
 3. 每套至少包含：上衣/下装/鞋；可视情况增加：外套、连衣裙、包、配饰；
 4. 每件单品必须给出：具体描述（含版型、廓形）、颜色、材质（可选）；
-5. reasoning 必须解释为什么这样穿能修饰用户体型/比例/肤色，不少于 60 字；
+5. reasoning 必须解释为什么这样穿能修饰用户体型/比例/肤色，不少于 60 字${knowledge?.length ? "；可适当融入知识库中提到的原理" : ""}；
 6. colorPalette 给 3-5 个十六进制色值，表达整体配色；
 7. emoji 选一个最能代表风格的；
 8. style 字段的中文风格名（如"法式优雅"、"极简通勤"等）。
