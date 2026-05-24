@@ -6,7 +6,7 @@ import Link from "next/link";
 import { RefreshCw, Share2, ArrowLeft, ArrowUpRight } from "lucide-react";
 import clsx from "clsx";
 import { useFlowStore, type TryOnState } from "@/lib/store";
-import { ITEM_CATEGORY_LABEL } from "@/lib/mock";
+import { ITEM_CATEGORY_LABEL } from "@/lib/uiLabels";
 import type { Outfit, UserProfile } from "@/lib/types";
 
 export default function ResultPage() {

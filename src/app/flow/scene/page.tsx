@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import clsx from "clsx";
 import { useFlowStore } from "@/lib/store";
-import { SCENE_OPTIONS, STYLE_OPTIONS } from "@/lib/mock";
+import { SCENE_OPTIONS, STYLE_OPTIONS } from "@/lib/uiLabels";
 import type { Scene, StylePreference, UserProfile } from "@/lib/types";
 
 export default function ScenePage() {

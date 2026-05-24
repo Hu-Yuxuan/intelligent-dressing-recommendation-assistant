@@ -1,5 +1,5 @@
-import type { Scene, StylePreference, UserProfile } from "./types";
-import type { OutfitRule } from "./knowledge/types";
+import type { Scene, StylePreference, UserProfile } from "../types";
+import type { OutfitRule } from "../knowledge/types";
 
 const SCENE_LABEL: Record<Scene, string> = {
   commute: "通勤",
@@ -35,9 +35,7 @@ const SKIN_LABEL: Record<string, string> = {
 };
 
 /**
- * Step 1：体型与个人形象分析
- * 输入：图片 + 用户基础数据
- * 输出：BodyReport JSON
+ * Step 1：体型与个人形象分析的 prompt。输入图片 + 用户基础数据，期望输出 BodyReport JSON。
  */
 export function buildVisionPrompt(profile: UserProfile): string {
   const lines: string[] = [];
@@ -90,9 +88,7 @@ ${lines.join("\n")}
 }
 
 /**
- * Step 2：基于形象报告生成 3 套搭配
- * 输入：BodyReport + 场景 + 风格倾向
- * 输出：Outfit[] JSON
+ * Step 2：基于形象报告生成 3 套搭配的 prompt。输出 Outfit[] JSON。
  */
 export function buildOutfitPrompt(args: {
   reportJSON: string;
@@ -108,9 +104,9 @@ export function buildOutfitPrompt(args: {
       ? "请你自由选择 3 种最适合用户的经典风格"
       : `用户偏好风格：${styles.map((s) => STYLE_LABEL[s]).join("、")}。请基于这些偏好生成 3 套，若数量不足可补充其他风格`;
 
-  // 把检索到的知识库规则注入 prompt
-  const knowledgeBlock = knowledge && knowledge.length > 0
-    ? `
+  const knowledgeBlock =
+    knowledge && knowledge.length > 0
+      ? `
 
 【穿搭知识库 · 已为你匹配以下经验法则】
 ${knowledge
@@ -126,7 +122,7 @@ ${knowledge
 
 请把上述经验法则融入到你的搭配设计中，但不要机械引用，要内化为推荐理由。
 `
-    : "";
+      : "";
 
   return `你是一位专业的造型师。基于下面的"个人形象报告"与"场景需求"，为用户生成 3 套不同风格的完整穿搭方案。
 

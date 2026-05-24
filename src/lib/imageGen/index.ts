@@ -1,50 +1,48 @@
-import { mockProvider } from "./mock";
-import { klingProvider } from "./kling";
-// 注意：jimeng (dreamina CLI) 需要即梦 maestro VIP 级别的账号才能调用，standard VIP 不可用
-// 代码保留以备后续场景，暂不接入路由表
-import { jimengProvider } from "./jimeng";
-import type { ImageGenProvider } from "./types";
+/**
+ * imageGen —— 图像生成层入口
+ *
+ * 两个独立端口（不互相替代）：
+ *  - getImageEditAdapter()：prompt + person → 编辑后图（mock / jimeng）
+ *  - getVirtualTryOnAdapter()：person + cloth → 试穿图（kling）
+ *
+ * 业务侧应直接知道自己要走哪条路径，不应在运行时混用。
+ */
 
-export type { ImageGenProvider, ImageGenInput, ImageGenOutput } from "./types";
-export { klingProvider } from "./kling";
-export { jimengProvider } from "./jimeng";
-export { mockProvider } from "./mock";
+import { getConfig } from "../config";
+import { mockEditAdapter } from "./editAdapter/mock";
+import { jimengEditAdapter } from "./editAdapter/jimeng";
+import { klingTryOnAdapter } from "./tryOnAdapter/kling";
+import type { ImageEditAdapter, VirtualTryOnAdapter } from "./types";
+
+export type {
+  ImageEditAdapter,
+  ImageEditInput,
+  VirtualTryOnAdapter,
+  VirtualTryOnInput,
+  ImageOutput,
+} from "./types";
 
 /**
- * 根据 IMAGE_PROVIDER 环境变量返回对应 provider 实例。
- * 未配置或未知值时回退到 mock，保证开发期总能跑通。
+ * 选择 ImageEditAdapter（由 IMAGE_PROVIDER 控制）
  *
- * 可选值：
- *   - mock     Mock provider（开发期默认，原图回传）
- *   - kling    可灵 kolors-virtual-try-on（需服装图，效果最佳）
- *   - jimeng   即梦 dreamina CLI（需 maestro VIP，普通用户不可用）
+ * 当 IMAGE_PROVIDER=kling 时，此函数仍回退到 mock —— 因为 kling 走另一条路径
+ * （VirtualTryOn），不属于 ImageEditAdapter。这是有意的：edit 与 tryOn 是两个独立 seam。
  */
-export function getImageGenProvider(): ImageGenProvider {
-  const name = (process.env.IMAGE_PROVIDER ?? "mock").toLowerCase();
-  switch (name) {
-    case "mock":
-      return mockProvider;
-    case "kling":
-      return klingProvider;
+export function getImageEditAdapter(): ImageEditAdapter {
+  const provider = getConfig().imageGen.provider;
+  switch (provider) {
     case "jimeng":
-      return jimengProvider;
+      return jimengEditAdapter;
+    case "mock":
+    case "kling": // kling 不在此路径，回退 mock
     default:
-      return mockProvider;
+      return mockEditAdapter;
   }
 }
 
 /**
- * 按名字直接获取 provider（用于 API 路由层让前端按需指定）
+ * VirtualTryOn 当前只有可灵一个 adapter；保留工厂以便未来扩展。
  */
-export function getImageGenProviderByName(name: string): ImageGenProvider {
-  switch (name.toLowerCase()) {
-    case "mock":
-      return mockProvider;
-    case "kling":
-      return klingProvider;
-    case "jimeng":
-      return jimengProvider;
-    default:
-      throw new Error(`unknown image gen provider: ${name}`);
-  }
+export function getVirtualTryOnAdapter(): VirtualTryOnAdapter {
+  return klingTryOnAdapter;
 }

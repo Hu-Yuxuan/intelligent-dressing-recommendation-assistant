@@ -3,54 +3,37 @@ import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { log } from "../logger";
-import type { ImageGenInput, ImageGenOutput, ImageGenProvider } from "./types";
+import { getConfig } from "../../config";
+import { log } from "../../logger";
+import type { ImageEditAdapter, ImageEditInput, ImageOutput } from "../types";
 
 /**
- * 即梦 (Dreamina) Provider —— 调本地 `dreamina` CLI
+ * 即梦 (Dreamina) ImageEditAdapter —— 调本地 `dreamina` CLI
  *
- * 工作流：
- *   1) 把 personImageDataUrl 落临时 jpg
- *   2) `dreamina image2image --images=<tmp> --prompt="..." --ratio=3:4 --resolution_type=2k --poll=60`
- *   3) 解析 stdout 拿 submit_id + 状态：
- *        - 若 success：通常 stdout 中已含 image url，或直接下载到默认目录
- *        - 若 querying：循环 `dreamina query_result --submit_id=<id> --download_dir=<tmp>`
- *   4) 读下载的图 → Buffer
+ * 流程：
+ *   1) 把 personImageDataUrl 写到临时文件
+ *   2) `dreamina image2image --images=<tmp> --prompt=... --poll=120`
+ *   3) 解析 stdout 的 submit_id / gen_status / 图片 URL
+ *   4) 必要时 `dreamina query_result --download_dir=<tmp>` 兜底
+ *   5) 读图片 → Buffer
  *
  * 前置条件：
- *   - 已安装 dreamina CLI（curl -s https://jimeng.jianying.com/cli | bash）
- *   - 已 `dreamina login` 完成扫码登录
+ *   - dreamina CLI 已安装并 `dreamina login` 完成
+ *   - 账户具备 maestro VIP 权限（standard 不可用）
  *   - 账户有积分
  *
- * 配置 env：
- *   DREAMINA_BIN：dreamina 可执行路径（默认在 ~/.local/bin/dreamina）
- *   DREAMINA_RATIO：默认 3:4
- *   DREAMINA_RESOLUTION：默认 2k
- *   DREAMINA_MODEL_VERSION：可选 4.0/4.1/4.5/4.6/5.0，缺省走默认模型
+ * 配置：DREAMINA_BIN / DREAMINA_RATIO / DREAMINA_RESOLUTION / DREAMINA_MODEL_VERSION
  */
 
 const execFileAsync = promisify(execFile);
 
-interface JimengEnv {
-  bin: string;
-  ratio: string;
-  resolution: string;
-  modelVersion: string;
+interface ParsedDreaminaOutput {
+  submitId?: string;
+  status?: string;
+  imageUrls: string[];
+  failReason?: string;
 }
 
-function getEnv(): JimengEnv {
-  const home = os.homedir();
-  return {
-    bin: process.env.DREAMINA_BIN ?? path.join(home, ".local", "bin", "dreamina"),
-    ratio: process.env.DREAMINA_RATIO ?? "3:4",
-    resolution: process.env.DREAMINA_RESOLUTION ?? "2k",
-    modelVersion: process.env.DREAMINA_MODEL_VERSION ?? "",
-  };
-}
-
-/**
- * 把 dataURL 写入临时 jpg 文件
- */
 async function dataUrlToTmpFile(dataUrl: string): Promise<{ filepath: string; cleanup: () => Promise<void> }> {
   const m = dataUrl.match(/^data:(image\/[a-z]+);base64,(.+)$/);
   if (!m) throw new Error("invalid dataURL");
@@ -65,24 +48,14 @@ async function dataUrlToTmpFile(dataUrl: string): Promise<{ filepath: string; cl
       try {
         await fs.rm(tmpDir, { recursive: true, force: true });
       } catch {
-        // 清理失败不影响主流程
+        /* swallow */
       }
     },
   };
 }
 
-/**
- * 解析 dreamina CLI 的 stdout：
- *  - 优先尝试 JSON.parse 整段（dreamina 0.x 输出 JSON）
- *  - 否则按行扫描，提取 submit_id / gen_status / image url
- */
-function parseStdout(stdout: string): {
-  submitId?: string;
-  status?: string;
-  imageUrls: string[];
-  failReason?: string;
-} {
-  // 先尝试直接 parse
+function parseStdout(stdout: string): ParsedDreaminaOutput {
+  // 优先尝试 JSON
   try {
     const obj = JSON.parse(stdout.trim());
     return {
@@ -92,16 +65,11 @@ function parseStdout(stdout: string): {
       failReason: obj.fail_reason ?? obj.failReason,
     };
   } catch {
-    // fallthrough
+    /* fallthrough */
   }
 
-  // 按行扫描（兼容人类可读输出）
-  const result = {
-    submitId: undefined as string | undefined,
-    status: undefined as string | undefined,
-    imageUrls: [] as string[],
-    failReason: undefined as string | undefined,
-  };
+  // 行扫描
+  const result: ParsedDreaminaOutput = { imageUrls: [] };
   for (const line of stdout.split("\n")) {
     const sm = line.match(/submit_id["\s:=]+([0-9a-f-]{8,})/i);
     if (sm && !result.submitId) result.submitId = sm[1];
@@ -142,57 +110,48 @@ async function findFirstImageInDir(dir: string): Promise<string | null> {
   try {
     const entries = await fs.readdir(dir);
     for (const e of entries) {
-      if (/\.(png|jpe?g|webp)$/i.test(e)) {
-        return path.join(dir, e);
-      }
+      if (/\.(png|jpe?g|webp)$/i.test(e)) return path.join(dir, e);
     }
   } catch {
-    // ignore
+    /* ignore */
   }
   return null;
 }
 
-export const jimengProvider: ImageGenProvider = {
+export const jimengEditAdapter: ImageEditAdapter = {
   name: "jimeng",
-  async edit(input: ImageGenInput) {
-    const env = getEnv();
+  async edit(input: ImageEditInput): Promise<ImageOutput> {
+    const cfg = getConfig().jimeng;
 
-    // 1) dataURL → 临时 jpg
     const { filepath: inputPath, cleanup: cleanupInput } = await dataUrlToTmpFile(input.personImageDataUrl);
-
-    // 下载结果用的临时目录
     const dlDir = await fs.mkdtemp(path.join(os.tmpdir(), "dreamina-dl-"));
-
     const cleanup = async () => {
       await cleanupInput();
       try {
         await fs.rm(dlDir, { recursive: true, force: true });
       } catch {
-        // ignore
+        /* swallow */
       }
     };
 
     try {
       const start = Date.now();
-
-      // 2) 调 image2image
       const args = [
         "image2image",
         `--images=${inputPath}`,
         `--prompt=${input.prompt}`,
-        `--ratio=${env.ratio}`,
-        `--resolution_type=${env.resolution}`,
-        "--poll=120", // 提交后阻塞最多 120s 等结果
+        `--ratio=${cfg.ratio}`,
+        `--resolution_type=${cfg.resolution}`,
+        "--poll=120",
       ];
-      if (env.modelVersion) args.push(`--model_version=${env.modelVersion}`);
+      if (cfg.modelVersion) args.push(`--model_version=${cfg.modelVersion}`);
 
-      log.info(`[jimeng] image2image | ratio=${env.ratio} | res=${env.resolution} | promptLen=${input.prompt.length}`);
+      log.info(`[jimeng] image2image | ratio=${cfg.ratio} | res=${cfg.resolution} | promptLen=${input.prompt.length}`);
 
-      const { stdout, stderr } = await execFileAsync(env.bin, args, {
+      const { stdout, stderr } = await execFileAsync(cfg.bin, args, {
         timeout: 180_000,
         maxBuffer: 16 * 1024 * 1024,
       });
-
       if (stderr) log.warn(`[jimeng] stderr: ${stderr.slice(0, 500)}`);
 
       const parsed = parseStdout(stdout);
@@ -200,17 +159,14 @@ export const jimengProvider: ImageGenProvider = {
         `[jimeng] submit done | submit_id=${parsed.submitId ?? "-"} | status=${parsed.status ?? "-"} | urls=${parsed.imageUrls.length}`
       );
 
-      // 3) 拿到结果
       let imageUrl = parsed.imageUrls[0];
 
-      // 若 status 仍是 querying / processing，主动 query_result 一次（带 download_dir）
       if (!imageUrl && parsed.submitId && parsed.status !== "success" && parsed.status !== "succeed") {
         log.info(`[jimeng] still ${parsed.status}, polling query_result...`);
-        // 简单轮询 8 次每次 5s
         for (let i = 0; i < 8; i++) {
           await new Promise((r) => setTimeout(r, 5000));
           const { stdout: qStdout } = await execFileAsync(
-            env.bin,
+            cfg.bin,
             ["query_result", `--submit_id=${parsed.submitId}`, `--download_dir=${dlDir}`],
             { timeout: 30_000, maxBuffer: 16 * 1024 * 1024 }
           );
@@ -220,11 +176,9 @@ export const jimengProvider: ImageGenProvider = {
             break;
           }
           if (q.status === "fail") throw new Error(`Jimeng failed: ${q.failReason ?? "unknown"}`);
-          // 否则继续
         }
       }
 
-      // 4) 拿到 buffer
       let imageBuffer: Buffer;
       let mimeType: string;
       if (imageUrl) {
@@ -232,7 +186,6 @@ export const jimengProvider: ImageGenProvider = {
         imageBuffer = r.buffer;
         mimeType = r.mimeType;
       } else {
-        // 退到下载目录里找文件
         const localFile = await findFirstImageInDir(dlDir);
         if (!localFile) {
           throw new Error(
@@ -250,8 +203,8 @@ export const jimengProvider: ImageGenProvider = {
         imageBuffer,
         mimeType,
         costMs: totalMs,
-        modelId: `dreamina-image2image${env.modelVersion ? "-" + env.modelVersion : ""}`,
-      } satisfies ImageGenOutput;
+        modelId: `dreamina-image2image${cfg.modelVersion ? "-" + cfg.modelVersion : ""}`,
+      };
     } finally {
       await cleanup();
     }
