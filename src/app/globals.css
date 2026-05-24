@@ -1,36 +1,274 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,400;1,9..144,500&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --background: 253 246 240;
-  --foreground: 30 25 22;
+  /* === 编辑级时装杂志调色 === */
+  --paper: 244 237 226;          /* #F4EDE2 奶油纸 */
+  --paper-deep: 235 226 211;     /* 深奶油 */
+  --ink: 26 22 18;                /* #1A1612 深墨 */
+  --ink-soft: 56 48 42;           /* 软墨 */
+  --caramel: 139 90 43;           /* #8B5A2B 焦糖 */
+  --caramel-deep: 107 67 30;      /* 深焦糖 */
+  --brick: 193 80 46;             /* #C1502E 砖红（强调色） */
+  --rule: 26 22 18;
+  --muted: 130 118 105;           /* #827669 灰墨 */
+
+  --font-display: "Fraunces", "Times New Roman", "PingFang SC", serif;
+  --font-body: "DM Sans", -apple-system, "PingFang SC", sans-serif;
+}
+
+* {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 html,
 body {
-  background: rgb(var(--background));
-  color: rgb(var(--foreground));
-  -webkit-font-smoothing: antialiased;
+  background: rgb(var(--paper));
+  color: rgb(var(--ink));
+  font-family: var(--font-body);
+  font-feature-settings: "ss01", "cv01";
+  font-optical-sizing: auto;
+}
+
+/* === 噪点纸质纹理 === */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.4;
+  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.45'/></svg>");
+  mix-blend-mode: multiply;
+}
+
+body > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* === 显示字体 === */
+.font-display {
+  font-family: var(--font-display);
+  font-feature-settings: "ss01";
+  letter-spacing: -0.02em;
+}
+
+.font-display-italic {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-feature-settings: "ss01";
+}
+
+/* === 编辑级大字号 === */
+.text-editorial-xl {
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 9vw, 7rem);
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+}
+
+.text-editorial-lg {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  line-height: 1;
+  letter-spacing: -0.025em;
+  font-weight: 500;
+}
+
+.text-editorial-md {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 500;
+}
+
+/* === 杂志风标号 === */
+.eyebrow {
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: rgb(var(--muted));
+}
+
+.serial-number {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  color: rgb(var(--muted));
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-500 px-6 py-3 text-white font-medium shadow-sm transition hover:bg-brand-600 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-3 px-7 py-4 text-sm uppercase font-medium transition-all duration-300;
+    background: rgb(var(--ink));
+    color: rgb(var(--paper));
+    font-family: var(--font-body);
+    letter-spacing: 0.16em;
+    border: 1px solid rgb(var(--ink));
   }
+  .btn-primary:hover {
+    background: rgb(var(--brick));
+    border-color: rgb(var(--brick));
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 rgb(var(--ink));
+  }
+  .btn-primary:active {
+    transform: translate(0, 0);
+    box-shadow: none;
+  }
+  .btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .btn-primary:disabled:hover {
+    background: rgb(var(--ink));
+    transform: none;
+    box-shadow: none;
+  }
+
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-brand-200 px-6 py-3 text-brand-700 font-medium transition hover:bg-brand-50;
+    @apply inline-flex items-center justify-center gap-3 px-7 py-4 text-sm uppercase font-medium transition-all duration-300;
+    background: transparent;
+    color: rgb(var(--ink));
+    font-family: var(--font-body);
+    letter-spacing: 0.16em;
+    border: 1px solid rgb(var(--ink) / 0.4);
   }
-  .card {
-    @apply rounded-2xl bg-white shadow-sm ring-1 ring-black/5;
+  .btn-ghost:hover {
+    border-color: rgb(var(--ink));
+    background: rgb(var(--ink) / 0.04);
   }
+
   .input {
-    @apply w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-stone-800 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-200;
+    @apply w-full px-0 py-3 text-lg outline-none transition-colors duration-200 bg-transparent;
+    color: rgb(var(--ink));
+    border: none;
+    border-bottom: 1px solid rgb(var(--ink) / 0.25);
+    font-family: var(--font-display);
+    font-weight: 400;
   }
+  .input:focus {
+    border-bottom-color: rgb(var(--ink));
+  }
+  .input::placeholder {
+    color: rgb(var(--muted) / 0.5);
+    font-style: italic;
+    font-weight: 400;
+  }
+
   .chip {
-    @apply cursor-pointer rounded-full border border-stone-200 bg-white px-4 py-2 text-sm text-stone-700 transition hover:border-brand-300;
+    @apply cursor-pointer px-5 py-2.5 text-xs uppercase font-medium transition-all duration-200;
+    font-family: var(--font-body);
+    letter-spacing: 0.14em;
+    border: 1px solid rgb(var(--ink) / 0.35);
+    background: transparent;
+    color: rgb(var(--ink) / 0.7);
+  }
+  .chip:hover {
+    border-color: rgb(var(--ink));
+    color: rgb(var(--ink));
   }
   .chip-active {
-    @apply border-brand-500 bg-brand-50 text-brand-700;
+    border-color: rgb(var(--ink));
+    background: rgb(var(--ink));
+    color: rgb(var(--paper));
   }
+
+  .rule {
+    height: 1px;
+    background: rgb(var(--ink) / 0.18);
+  }
+  .rule-thick {
+    height: 1px;
+    background: rgb(var(--ink));
+  }
+}
+
+@keyframes reveal-up {
+  0% {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.reveal-up {
+  animation: reveal-up 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes reveal-blur {
+  0% {
+    opacity: 0;
+    filter: blur(12px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.reveal-blur {
+  animation: reveal-blur 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes draw-line {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+.draw-line {
+  transform-origin: left;
+  animation: draw-line 1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.4s both;
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin-slow {
+  animation: spin-slow 16s linear infinite;
+}
+
+@keyframes pulse-soft {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.pulse-soft {
+  animation: pulse-soft 2.4s ease-in-out infinite;
+}
+
+::selection {
+  background: rgb(var(--ink));
+  color: rgb(var(--paper));
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--paper));
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--ink) / 0.25);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--ink) / 0.5);
 }

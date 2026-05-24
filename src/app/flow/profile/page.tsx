@@ -2,22 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import clsx from "clsx";
 import { useFlowStore } from "@/lib/store";
 import type { AgeRange, Gender, SkinTone } from "@/lib/types";
 
-const GENDERS: { value: Gender; label: string; emoji: string }[] = [
-  { value: "female", label: "女", emoji: "👗" },
-  { value: "male", label: "男", emoji: "👔" },
-  { value: "other", label: "其他", emoji: "🧑" },
+const GENDERS: { value: Gender; label: string }[] = [
+  { value: "female", label: "女" },
+  { value: "male", label: "男" },
+  { value: "other", label: "其他" },
 ];
 
 const AGES: { value: AgeRange; label: string }[] = [
-  { value: "18-25", label: "18-25" },
-  { value: "26-30", label: "26-30" },
-  { value: "31-40", label: "31-40" },
-  { value: "40+", label: "40+" },
+  { value: "18-25", label: "18 – 25" },
+  { value: "26-30", label: "26 – 30" },
+  { value: "31-40", label: "31 – 40" },
+  { value: "40+", label: "40 +" },
 ];
 
 const SKINS: { value: SkinTone; label: string }[] = [
@@ -25,7 +25,7 @@ const SKINS: { value: SkinTone; label: string }[] = [
   { value: "warm-fair", label: "暖白" },
   { value: "wheat", label: "小麦" },
   { value: "deep", label: "深色" },
-  { value: "unsure", label: "不确定" },
+  { value: "unsure", label: "由 AI 判断" },
 ];
 
 export default function ProfilePage() {
@@ -47,8 +47,8 @@ export default function ProfilePage() {
     if (!gender) return setError("请选择性别");
     const h = Number(height);
     const w = Number(weight);
-    if (!h || h < 100 || h > 220) return setError("身高需在 100-220 cm 之间");
-    if (!w || w < 30 || w > 150) return setError("体重需在 30-150 kg 之间");
+    if (!h || h < 100 || h > 220) return setError("身高需在 100 – 220 cm 之间");
+    if (!w || w < 30 || w > 150) return setError("体重需在 30 – 150 kg 之间");
     if (!ageRange) return setError("请选择年龄段");
 
     setProfile({
@@ -66,23 +66,33 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-2xl font-bold text-stone-800">告诉我们一些基础信息</h2>
-        <p className="text-sm text-stone-500 mt-2">这些数据将用于个性化的体型分析</p>
-      </div>
+    <div className="space-y-14 reveal-up">
+      {/* Header */}
+      <header className="grid grid-cols-12 gap-6 items-end">
+        <div className="col-span-12 md:col-span-7">
+          <span className="eyebrow">第一章</span>
+          <h1 className="text-editorial-lg mt-3">
+            <span className="font-display-italic">关于</span>你。
+          </h1>
+        </div>
+        <div className="col-span-12 md:col-span-5 text-sm leading-6 text-ink-soft">
+          一份关于你的基础笔记。这些数据将成为模型阅读你的起点。
+          标星栏目必填，其余可留白。
+        </div>
+      </header>
+
+      <div className="rule" />
 
       {/* 性别 */}
-      <Field label="性别 *">
-        <div className="flex gap-3">
+      <Field index="01" label="性别" required>
+        <div className="flex flex-wrap gap-2">
           {GENDERS.map((g) => (
             <button
               key={g.value}
               type="button"
               onClick={() => setGender(g.value)}
-              className={clsx("chip flex-1", gender === g.value && "chip-active")}
+              className={clsx("chip", gender === g.value && "chip-active")}
             >
-              <span className="mr-1">{g.emoji}</span>
               {g.label}
             </button>
           ))}
@@ -90,21 +100,21 @@ export default function ProfilePage() {
       </Field>
 
       {/* 身高 + 体重 */}
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="身高（cm）*">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+        <Field index="02" label="身高" suffix="厘米" required>
           <input
             className="input"
             type="number"
-            placeholder="如 165"
+            placeholder="165"
             value={height}
             onChange={(e) => setHeight(e.target.value)}
           />
         </Field>
-        <Field label="体重（kg）*">
+        <Field index="03" label="体重" suffix="千克" required>
           <input
             className="input"
             type="number"
-            placeholder="如 55"
+            placeholder="55"
             value={weight}
             onChange={(e) => setWeight(e.target.value)}
           />
@@ -112,8 +122,8 @@ export default function ProfilePage() {
       </div>
 
       {/* 年龄段 */}
-      <Field label="年龄段 *">
-        <div className="grid grid-cols-4 gap-2">
+      <Field index="04" label="年龄段" required>
+        <div className="flex flex-wrap gap-2">
           {AGES.map((a) => (
             <button
               key={a.value}
@@ -128,29 +138,32 @@ export default function ProfilePage() {
       </Field>
 
       {/* 选填 */}
-      <div className="border-t border-stone-200 pt-6">
+      <div className="pt-2">
         <button
           type="button"
           onClick={() => setShowOptional(!showOptional)}
-          className="text-sm text-brand-600 hover:text-brand-700"
+          className="eyebrow inline-flex items-center gap-2 text-ink hover:text-brick transition-colors"
         >
-          {showOptional ? "− 收起选填项" : "+ 添加更详细的数据（推荐准确度更高）"}
+          <span className="font-display-italic text-base normal-case tracking-tight">
+            {showOptional ? "收起" : "展开"}
+          </span>
+          <span>· 可选信息（推荐准确度更高） {showOptional ? "—" : "+"}</span>
         </button>
 
         {showOptional && (
-          <div className="mt-6 space-y-6">
-            <div className="grid grid-cols-3 gap-3">
-              <Field label="胸围（cm）">
-                <input className="input" type="number" value={bust} onChange={(e) => setBust(e.target.value)} />
+          <div className="mt-10 space-y-12 reveal-up">
+            <div className="grid grid-cols-3 gap-6">
+              <Field index="05" label="胸围" suffix="cm">
+                <input className="input" type="number" value={bust} onChange={(e) => setBust(e.target.value)} placeholder="—" />
               </Field>
-              <Field label="腰围（cm）">
-                <input className="input" type="number" value={waist} onChange={(e) => setWaist(e.target.value)} />
+              <Field index="06" label="腰围" suffix="cm">
+                <input className="input" type="number" value={waist} onChange={(e) => setWaist(e.target.value)} placeholder="—" />
               </Field>
-              <Field label="臀围（cm）">
-                <input className="input" type="number" value={hip} onChange={(e) => setHip(e.target.value)} />
+              <Field index="07" label="臀围" suffix="cm">
+                <input className="input" type="number" value={hip} onChange={(e) => setHip(e.target.value)} placeholder="—" />
               </Field>
             </div>
-            <Field label="肤色">
+            <Field index="08" label="肤色">
               <div className="flex flex-wrap gap-2">
                 {SKINS.map((s) => (
                   <button
@@ -168,21 +181,48 @@ export default function ProfilePage() {
         )}
       </div>
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && (
+        <div className="text-sm text-brick font-display italic">— {error}</div>
+      )}
 
-      <div className="pt-4 flex justify-end">
+      <div className="rule" />
+
+      <div className="flex justify-end items-center gap-6">
+        <span className="eyebrow">下一步 · 上传全身照</span>
         <button onClick={handleNext} className="btn-primary">
-          下一步 <ArrowRight size={16} />
+          继续
+          <ArrowUpRight size={16} strokeWidth={1.5} />
         </button>
       </div>
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  index,
+  label,
+  required,
+  suffix,
+  children,
+}: {
+  index: string;
+  label: string;
+  required?: boolean;
+  suffix?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div>
-      <label className="block text-sm font-medium text-stone-700 mb-2">{label}</label>
+      <div className="flex items-baseline justify-between mb-3">
+        <div className="flex items-baseline gap-3">
+          <span className="serial-number text-sm">N°{index}</span>
+          <span className="eyebrow">
+            {label}
+            {required && <span className="text-brick"> *</span>}
+          </span>
+        </div>
+        {suffix && <span className="eyebrow">{suffix}</span>}
+      </div>
       {children}
     </div>
   );

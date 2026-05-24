@@ -6,21 +6,18 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        brand: {
-          50: "#fdf6f0",
-          100: "#faece0",
-          200: "#f3d4ba",
-          300: "#eab68d",
-          400: "#df9259",
-          500: "#d2773a",
-          600: "#b85e2c",
-          700: "#964828",
-          800: "#793b25",
-          900: "#623121",
-        },
+        paper: "rgb(var(--paper) / <alpha-value>)",
+        "paper-deep": "rgb(var(--paper-deep) / <alpha-value>)",
+        ink: "rgb(var(--ink) / <alpha-value>)",
+        "ink-soft": "rgb(var(--ink-soft) / <alpha-value>)",
+        caramel: "rgb(var(--caramel) / <alpha-value>)",
+        "caramel-deep": "rgb(var(--caramel-deep) / <alpha-value>)",
+        brick: "rgb(var(--brick) / <alpha-value>)",
+        muted: "rgb(var(--muted) / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["system-ui", "-apple-system", "PingFang SC", "Microsoft YaHei", "sans-serif"],
+        display: ["var(--font-display)"],
+        body: ["var(--font-body)"],
       },
     },
   },
