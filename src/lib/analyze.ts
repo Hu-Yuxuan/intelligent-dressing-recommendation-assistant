@@ -1,6 +1,8 @@
 import { callChat, extractJSON, getModels } from "./llm";
 import { log } from "./logger";
 import { buildOutfitPrompt, buildVisionPrompt } from "./prompts";
+import { retrieveRules } from "./knowledge/store";
+import type { BodyShape, ColorSeason, OutfitRule } from "./knowledge/types";
 import type {
   AnalyzeResult,
   BodyReport,
@@ -94,6 +96,46 @@ export async function runRealAnalyze(args: {
     );
   }
 
+  // ---------- Step 1.5: RAG 检索相关穿搭规则 ----------
+  let knowledge: OutfitRule[] = [];
+  try {
+    const ragStart = Date.now();
+    const styleTagMap: Record<string, string> = {
+      french: "法式优雅",
+      minimal: "极简通勤",
+      street: "街头潮流",
+      japanese: "日系甜美",
+      vintage: "美式复古",
+      korean: "韩系学院",
+      neutral: "中性帅气",
+    };
+    const styleTags = styles
+      .map((s) => styleTagMap[s])
+      .filter(Boolean) as never[];
+
+    const hits = await retrieveRules({
+      bodyType: normalizeBodyShape(report.bodyType?.shape),
+      season: normalizeSeason(report.skinTone?.seasonPalette),
+      scene,
+      styles: styleTags,
+      gender: profile.gender,
+      height: profile.height,
+      topK: 12,
+      minWeight: 4,
+    });
+    knowledge = hits.map((h) => h.rule);
+    const ragCost = Date.now() - ragStart;
+    log.info(
+      `[analyze] [RAG] ✓ retrieved ${knowledge.length} rules in ${ragCost}ms | top: ${hits
+        .slice(0, 3)
+        .map((h) => `${h.rule.id}(${h.score.toFixed(2)})`)
+        .join(", ")}`
+    );
+  } catch (e) {
+    // RAG 失败不阻断主流程，知识库可能未初始化
+    log.warn(`[analyze] [RAG] skipped: ${(e as Error).message}`);
+  }
+
   // ---------- Step 2: 文本模型生成 3 套搭配 ----------
   log.info(`[analyze] [2/2] outfit generation with ${textModel}...`);
   const outfitPrompt = buildOutfitPrompt({
@@ -101,6 +143,7 @@ export async function runRealAnalyze(args: {
     profile,
     scene,
     styles,
+    knowledge,
   });
 
   const outfitRaw = await callChat({
@@ -144,6 +187,31 @@ export async function runRealAnalyze(args: {
   return {
     report,
     outfits,
+    knowledge: knowledge.slice(0, 6), // 只返回 top 6 给前端展示
     generatedAt: new Date().toISOString(),
   };
+}
+
+/* ============== 工具函数：把模型输出归一化 ============== */
+
+function normalizeBodyShape(s?: string): BodyShape | undefined {
+  if (!s) return undefined;
+  // 处理 "H形" / "H 形" 等空格差异
+  const cleaned = s.replace(/\s+/g, "").trim();
+  if (cleaned.includes("梨")) return "梨形";
+  if (cleaned.includes("苹果")) return "苹果形";
+  if (cleaned.includes("沙漏")) return "沙漏形";
+  if (cleaned.includes("倒三角") || cleaned.includes("倒三角形")) return "倒三角";
+  if (cleaned.startsWith("H") || cleaned.includes("H形")) return "H 形";
+  return undefined;
+}
+
+function normalizeSeason(s?: string): ColorSeason | undefined {
+  if (!s) return undefined;
+  if (s.includes("春")) return "暖春型";
+  if (s.includes("夏")) return "冷夏型";
+  if (s.includes("秋")) return "暖秋型";
+  if (s.includes("冬")) return "冷冬型";
+  if (s.includes("通用")) return "通用型";
+  return undefined;
 }

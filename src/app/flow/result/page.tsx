@@ -207,6 +207,40 @@ export default function ResultPage() {
 
       <div className="rule-thick mt-20 mb-12" />
 
+      {/* === 参考的穿搭法则（来自知识库）=== */}
+      {result.knowledge && result.knowledge.length > 0 && (
+        <>
+          <section className="grid grid-cols-12 gap-6 md:gap-10 pb-16">
+            <div className="col-span-12 md:col-span-3">
+              <span className="eyebrow">本期所引</span>
+              <h2 className="text-editorial-md mt-3">
+                参考的<span className="font-display-italic">穿搭法则。</span>
+              </h2>
+              <p className="text-xs text-ink-soft mt-3 leading-5">
+                以下规则源自知识库，
+                <br />
+                由 AI 阅读你的肖像后挑选。
+              </p>
+            </div>
+            <div className="col-span-12 md:col-span-9 grid grid-cols-1 md:grid-cols-2 gap-px bg-ink/15">
+              {result.knowledge.map((k, idx) => (
+                <article key={k.id} className="bg-paper p-5 md:p-6">
+                  <div className="flex items-baseline justify-between gap-3 mb-3">
+                    <span className="serial-number text-sm">N°{String(idx + 1).padStart(2, "0")}</span>
+                    <span className="eyebrow text-[0.65rem]">{categoryLabel(k.category)}</span>
+                  </div>
+                  <div className="font-display text-base md:text-lg leading-snug mb-2">
+                    {k.rule}
+                  </div>
+                  <div className="text-xs text-ink-soft leading-5">{k.reasoning}</div>
+                </article>
+              ))}
+            </div>
+          </section>
+          <div className="rule-thick mb-12" />
+        </>
+      )}
+
       {/* === 整体满意度 === */}
       <section className="grid grid-cols-12 gap-6 pb-16">
         <div className="col-span-12 md:col-span-5">
@@ -258,6 +292,19 @@ export default function ResultPage() {
 }
 
 /* ---------------- 子组件 ---------------- */
+
+function categoryLabel(c: string): string {
+  const map: Record<string, string> = {
+    body: "体型适配",
+    color: "配色法则",
+    scene: "场景适配",
+    combo: "组合规则",
+    "anti-pattern": "穿搭禁忌",
+    proportion: "比例规则",
+    material: "材质规则",
+  };
+  return map[c] ?? c;
+}
 
 function ReportCell({
   index,

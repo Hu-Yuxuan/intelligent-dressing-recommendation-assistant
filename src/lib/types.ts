@@ -1,3 +1,5 @@
+import type { OutfitRule } from "./knowledge/types";
+
 export type Gender = "female" | "male" | "other";
 export type AgeRange = "18-25" | "26-30" | "31-40" | "40+";
 export type SkinTone = "cool-fair" | "warm-fair" | "wheat" | "deep" | "unsure";
@@ -67,5 +69,6 @@ export interface Outfit {
 export interface AnalyzeResult {
   report: BodyReport;
   outfits: Outfit[];
+  knowledge?: OutfitRule[];
   generatedAt: string;
 }
