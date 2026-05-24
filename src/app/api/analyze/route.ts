@@ -6,7 +6,7 @@ import { buildMockResult } from "@/lib/mock";
 import type { Scene, StylePreference, UserProfile } from "@/lib/types";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 interface AnalyzeRequest {

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import clsx from "clsx";
 import { useFlowStore } from "@/lib/store";
 import { SCENE_OPTIONS, STYLE_OPTIONS } from "@/lib/mock";
@@ -74,43 +74,83 @@ export default function ScenePage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-2xl font-bold text-stone-800">这次想要什么样的搭配？</h2>
-        <p className="text-sm text-stone-500 mt-2">选择场景与风格倾向，我们将为你生成 3 套穿搭</p>
-      </div>
+    <div className="space-y-14 reveal-up">
+      {/* Header */}
+      <header className="grid grid-cols-12 gap-6 items-end">
+        <div className="col-span-12 md:col-span-7">
+          <span className="eyebrow">第三章</span>
+          <h1 className="text-editorial-lg mt-3">
+            场景与<span className="font-display-italic">心境。</span>
+          </h1>
+        </div>
+        <div className="col-span-12 md:col-span-5 text-sm leading-6 text-ink-soft">
+          告诉我们这次出场的舞台，以及你心仪的风格倾向。
+          也可把眼光交给我们。
+        </div>
+      </header>
+
+      <div className="rule" />
 
       {/* 场景 */}
       <section>
-        <h3 className="font-semibold text-stone-700 mb-3">穿搭场景 *</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {SCENE_OPTIONS.map((s) => (
+        <div className="flex items-baseline justify-between mb-5">
+          <div className="flex items-baseline gap-3">
+            <span className="serial-number text-sm">N°01</span>
+            <span className="eyebrow">
+              场景 <span className="text-brick">*</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-px bg-ink/15">
+          {SCENE_OPTIONS.map((s, idx) => (
             <button
               key={s.value}
               type="button"
               onClick={() => setLocalScene(s.value)}
               className={clsx(
-                "card p-4 text-left transition",
+                "p-5 text-left transition-colors",
                 localScene === s.value
-                  ? "ring-2 ring-brand-500 bg-brand-50"
-                  : "hover:ring-1 hover:ring-brand-300"
+                  ? "bg-ink text-paper"
+                  : "bg-paper hover:bg-paper-deep"
               )}
             >
-              <div className="font-medium text-stone-800">{s.label}</div>
-              <div className="text-xs text-stone-500 mt-1">{s.sub}</div>
+              <div className="flex items-baseline justify-between mb-3">
+                <span
+                  className={clsx(
+                    "serial-number text-sm",
+                    localScene === s.value ? "text-paper/60" : ""
+                  )}
+                >
+                  N°0{idx + 1}
+                </span>
+              </div>
+              <div className="text-xl md:text-2xl font-display">{s.label}</div>
+              <div
+                className={clsx(
+                  "eyebrow mt-2",
+                  localScene === s.value ? "text-paper/70" : ""
+                )}
+              >
+                {s.sub}
+              </div>
             </button>
           ))}
         </div>
       </section>
 
+      <div className="rule" />
+
       {/* 风格 */}
       <section>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-stone-700">风格倾向（可选 0–3 个）</h3>
-          <span className="text-xs text-stone-400">
-            {localStyles.length}/3 已选
-          </span>
+        <div className="flex items-baseline justify-between mb-5">
+          <div className="flex items-baseline gap-3">
+            <span className="serial-number text-sm">N°02</span>
+            <span className="eyebrow">风格倾向 · 可选</span>
+          </div>
+          <span className="eyebrow">{localStyles.length} / 3</span>
         </div>
+
         <div className="flex flex-wrap gap-2">
           {STYLE_OPTIONS.map((s) => (
             <button
@@ -123,21 +163,31 @@ export default function ScenePage() {
             </button>
           ))}
         </div>
-        <p className="text-xs text-stone-400 mt-3">
-          不选或选择"自由风格"，AI 将自由发挥推荐最经典的 3 种风格
+        <p className="text-xs text-ink-soft mt-4 leading-5 max-w-xl">
+          留白或选择 <span className="font-display-italic">自由风格</span>，
+          模型将自由挑选三种最契合你的经典风格。
         </p>
       </section>
 
-      {submitError && <p className="text-sm text-red-500">{submitError}</p>}
+      {submitError && (
+        <div className="text-sm text-brick font-display italic">— {submitError}</div>
+      )}
 
-      <div className="pt-4 flex items-center justify-between">
+      <div className="rule" />
+
+      <div className="flex items-center justify-between gap-6">
         <button onClick={() => router.push("/flow/photo")} className="btn-ghost" disabled={submitting}>
-          <ArrowLeft size={16} /> 上一步
+          <ArrowLeft size={16} strokeWidth={1.5} /> 上一步
         </button>
-        <button onClick={handleSubmit} className="btn-primary" disabled={submitting}>
-          {submitting ? "生成中..." : "开始 AI 分析"}
-          <Sparkles size={16} />
-        </button>
+        <div className="flex items-center gap-6">
+          <span className="eyebrow hidden sm:inline">
+            {submitting ? "正在生成 …" : "开始生成 · 三套搭配"}
+          </span>
+          <button onClick={handleSubmit} className="btn-primary" disabled={submitting}>
+            {submitting ? "生成中" : "开始生成"}
+            <ArrowUpRight size={16} strokeWidth={1.5} />
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import clsx from "clsx";
 
 const STEPS = [
-  { path: "/flow/profile", label: "基础信息" },
-  { path: "/flow/photo", label: "上传照片" },
-  { path: "/flow/scene", label: "场景与风格" },
+  { path: "/flow/profile", label: "肖像", caption: "关于你" },
+  { path: "/flow/photo", label: "图像", caption: "全身照" },
+  { path: "/flow/scene", label: "场景", caption: "心境与风格" },
 ];
 
 export default function StepBar() {
@@ -15,40 +15,48 @@ export default function StepBar() {
   const activeIdx = currentIdx === -1 ? 0 : currentIdx;
 
   return (
-    <div className="max-w-2xl mx-auto px-6 pt-2 pb-8">
-      <div className="flex items-center justify-between">
-        {STEPS.map((step, idx) => (
-          <div key={step.path} className="flex-1 flex items-center">
-            <div className="flex flex-col items-center flex-1">
-              <div
-                className={clsx(
-                  "w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition",
-                  idx <= activeIdx
-                    ? "bg-brand-500 text-white"
-                    : "bg-stone-200 text-stone-500"
-                )}
-              >
-                {idx + 1}
+    <div className="max-w-4xl mx-auto px-6 md:px-12 pt-4 pb-12">
+      <div className="grid grid-cols-3 gap-px bg-ink/15">
+        {STEPS.map((step, idx) => {
+          const active = idx === activeIdx;
+          const done = idx < activeIdx;
+          return (
+            <div
+              key={step.path}
+              className={clsx(
+                "bg-paper px-5 py-4 transition-colors",
+                active && "bg-ink text-paper"
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={clsx(
+                    "serial-number text-xl",
+                    active ? "text-paper/70" : done ? "text-ink" : "text-muted"
+                  )}
+                >
+                  N°0{idx + 1}
+                </span>
+                <span
+                  className={clsx(
+                    "eyebrow",
+                    active ? "text-paper" : done ? "text-ink" : "text-muted"
+                  )}
+                >
+                  {step.caption}
+                </span>
               </div>
-              <span
-                className={clsx(
-                  "text-xs mt-2",
-                  idx === activeIdx ? "text-brand-700 font-medium" : "text-stone-400"
-                )}
-              >
-                {step.label}
-              </span>
-            </div>
-            {idx < STEPS.length - 1 && (
               <div
                 className={clsx(
-                  "h-px flex-1 -mt-5 transition",
-                  idx < activeIdx ? "bg-brand-400" : "bg-stone-200"
+                  "mt-2 text-lg font-display",
+                  active ? "text-paper" : "text-ink"
                 )}
-              />
-            )}
-          </div>
-        ))}
+              >
+                <span className={done && !active ? "line-through opacity-50" : ""}>{step.label}</span>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

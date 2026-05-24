@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { RefreshCw, Star, Home, Share2 } from "lucide-react";
+import { RefreshCw, Share2, ArrowLeft, ArrowUpRight } from "lucide-react";
 import clsx from "clsx";
 import { useFlowStore } from "@/lib/store";
 import { ITEM_CATEGORY_LABEL } from "@/lib/mock";
@@ -19,9 +19,7 @@ export default function ResultPage() {
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    if (!result) {
-      router.replace("/flow/profile");
-    }
+    if (!result) router.replace("/flow/profile");
   }, [result, router]);
 
   if (!result) return null;
@@ -46,6 +44,7 @@ export default function ResultPage() {
       if (json.ok) {
         setResult(json.data);
         setMeta({ mode: json.mode ?? null, costMs: json.costMs ?? null });
+        setActiveIdx(0);
       }
     } finally {
       setRefreshing(false);
@@ -53,238 +52,389 @@ export default function ResultPage() {
     }
   }
 
+  const r = result.report;
   const active = result.outfits[activeIdx];
 
   return (
-    <div className="space-y-8">
-      {mode && (
-        <div className="flex items-center gap-2 text-xs">
-          <span
-            className={clsx(
-              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border",
-              mode === "real"
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : "bg-stone-100 text-stone-600 border-stone-200"
-            )}
-          >
-            {mode === "real" ? "🤖 GLM 真实模型" : "🧪 Mock 模式"}
-            {costMs ? ` · ${(costMs / 1000).toFixed(1)}s` : ""}
-          </span>
+    <div className="px-6 md:px-12 max-w-6xl mx-auto reveal-up">
+      {/* === Issue 报头 === */}
+      <div className="rule-thick draw-line mb-6" />
+      <div className="flex items-end justify-between mb-12 md:mb-20">
+        <div>
+          <div className="eyebrow mb-2">本期 · 你的个人图谱</div>
+          <h1 className="text-editorial-lg">
+            <span className="font-display-italic">阅读</span>过的肖像。
+          </h1>
         </div>
-      )}
+        <div className="hidden md:flex flex-col items-end gap-1">
+          <span className="eyebrow">{mode === "real" ? "由 GLM 撰写" : "Mock 模拟撰写"}</span>
+          {costMs && (
+            <span className="serial-number text-2xl">
+              {(costMs / 1000).toFixed(1)} 秒
+            </span>
+          )}
+        </div>
+      </div>
 
-      {/* 形象报告 */}
-      <section className="card p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-stone-800">个人形象报告</h2>
-          <span className="text-xs text-stone-400">
-            置信度 {(result.report.bodyType.confidence * 100).toFixed(0)}%
-          </span>
+      {/* === 个人形象报告（杂志封面式开场）=== */}
+      <section className="grid grid-cols-12 gap-6 md:gap-10 pb-20">
+        {/* 左侧：体型大字 */}
+        <div className="col-span-12 md:col-span-5">
+          <span className="eyebrow">体型阅读</span>
+          <div className="text-[5rem] md:text-[7rem] font-display leading-none mt-3 mb-4">
+            <span className="font-display-italic">{r.bodyType.shape}</span>
+          </div>
+          <p className="text-sm text-ink-soft leading-6 max-w-sm">{r.bodyType.description}</p>
+          <div className="mt-6 flex items-center gap-3">
+            <div className="h-1 w-24 bg-ink/15 relative overflow-hidden">
+              <div
+                className="absolute inset-y-0 left-0 bg-ink"
+                style={{ width: `${r.bodyType.confidence * 100}%` }}
+              />
+            </div>
+            <span className="eyebrow">
+              置信度 {(r.bodyType.confidence * 100).toFixed(0)}%
+            </span>
+          </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <ReportCard label="体型分类" value={result.report.bodyType.shape} sub={result.report.bodyType.description} />
-          <ReportCard label="比例评估" value={result.report.proportion.legTorsoRatio} sub={result.report.proportion.comment} />
-          <ReportCard label="肤色色彩" value={result.report.skinTone.tone} sub={`色彩季型：${result.report.skinTone.seasonPalette}`} />
-          <ReportCard label="脸型" value={result.report.faceShape} sub="（基于上传照片识别）" />
+        {/* 右侧：四个字段 */}
+        <div className="col-span-12 md:col-span-7 grid grid-cols-2 gap-px bg-ink/15">
+          <ReportCell index="01" label="比例" value={r.proportion.legTorsoRatio} sub={r.proportion.comment} />
+          <ReportCell index="02" label="头身比" value={r.proportion.headBodyRatio} sub="头身比例参考" />
+          <ReportCell index="03" label="肤色色彩" value={r.skinTone.tone} sub={`色彩季型：${r.skinTone.seasonPalette}`} />
+          <ReportCell index="04" label="脸型" value={r.faceShape} sub="基于上传照片识别" />
         </div>
+      </section>
 
-        <div className="mt-5 grid sm:grid-cols-2 gap-4">
-          <div className="rounded-xl bg-emerald-50 p-4 border border-emerald-100">
-            <div className="text-xs text-emerald-700 font-medium mb-2">✨ 你的优势</div>
-            <ul className="text-sm text-emerald-900 space-y-1">
-              {result.report.highlights.map((h) => (
-                <li key={h}>· {h}</li>
+      {/* === 优势 + 改进点（两栏书页式）=== */}
+      <div className="rule mb-12" />
+      <section className="grid grid-cols-12 gap-6 md:gap-10 pb-20">
+        <div className="col-span-12 md:col-span-3">
+          <span className="eyebrow">解读</span>
+          <h2 className="text-editorial-md mt-3">
+            优势所在，
+            <br />
+            <span className="font-display-italic">可待打磨。</span>
+          </h2>
+        </div>
+        <div className="col-span-12 md:col-span-9 grid grid-cols-1 md:grid-cols-2 gap-px bg-ink/15">
+          <div className="bg-paper p-6 md:p-8">
+            <div className="flex items-baseline gap-3 mb-5">
+              <span className="serial-number text-sm">N°01</span>
+              <span className="eyebrow">你的优势</span>
+            </div>
+            <ul className="space-y-3">
+              {r.highlights.map((h, idx) => (
+                <li key={h} className="flex gap-4 text-sm leading-6">
+                  <span className="serial-number text-sm shrink-0">{String(idx + 1).padStart(2, "0")}</span>
+                  <span className="text-ink">{h}</span>
+                </li>
               ))}
             </ul>
           </div>
-          <div className="rounded-xl bg-amber-50 p-4 border border-amber-100">
-            <div className="text-xs text-amber-700 font-medium mb-2">💡 穿搭重点</div>
-            <ul className="text-sm text-amber-900 space-y-1">
-              {result.report.improvements.map((h) => (
-                <li key={h}>· {h}</li>
+          <div className="bg-paper p-6 md:p-8">
+            <div className="flex items-baseline gap-3 mb-5">
+              <span className="serial-number text-sm">N°02</span>
+              <span className="eyebrow text-brick">穿搭重点</span>
+            </div>
+            <ul className="space-y-3">
+              {r.improvements.map((h, idx) => (
+                <li key={h} className="flex gap-4 text-sm leading-6">
+                  <span className="serial-number text-sm shrink-0">{String(idx + 1).padStart(2, "0")}</span>
+                  <span className="text-ink">{h}</span>
+                </li>
               ))}
             </ul>
           </div>
         </div>
       </section>
 
-      {/* 搭配 Tab */}
-      <section>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-stone-800">为你定制的 3 套搭配</h2>
-          <button
-            onClick={regenerate}
-            disabled={refreshing}
-            className="text-sm text-brand-600 hover:text-brand-700 inline-flex items-center gap-1.5 disabled:opacity-50"
-          >
-            <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
-            {refreshing ? "生成中..." : "换一批"}
-          </button>
-        </div>
+      <div className="rule-thick mb-12" />
 
-        <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
-          {result.outfits.map((o, idx) => (
+      {/* === Looks 标题 + 切换 === */}
+      <section className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-10">
+        <div>
+          <span className="eyebrow">三套搭配 · 为这次场景</span>
+          <h2 className="text-editorial-lg mt-3">
+            三种<span className="font-display-italic">提议。</span>
+          </h2>
+        </div>
+        <button
+          onClick={regenerate}
+          disabled={refreshing}
+          className="btn-ghost self-start md:self-auto"
+        >
+          <RefreshCw size={14} strokeWidth={1.5} className={refreshing ? "animate-spin" : ""} />
+          {refreshing ? "生成中" : "换一批"}
+        </button>
+      </section>
+
+      {/* Tab 切换 */}
+      <div className="grid grid-cols-3 gap-px bg-ink/15 mb-10">
+        {result.outfits.map((o, idx) => {
+          const active = idx === activeIdx;
+          return (
             <button
               key={o.id}
               onClick={() => setActiveIdx(idx)}
               className={clsx(
-                "px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition",
-                idx === activeIdx
-                  ? "bg-brand-500 text-white shadow-sm"
-                  : "bg-white text-stone-600 ring-1 ring-stone-200 hover:ring-brand-300"
+                "p-4 md:p-6 text-left transition-colors",
+                active ? "bg-ink text-paper" : "bg-paper hover:bg-paper-deep"
               )}
             >
-              <span className="mr-1">{o.emoji}</span>
-              {o.style}
+              <div className="flex items-baseline justify-between mb-3">
+                <span className={clsx("serial-number text-sm", active && "text-paper/60")}>
+                  搭配 N°0{idx + 1}
+                </span>
+                <span className={clsx("text-xl", active && "opacity-70")}>{o.emoji}</span>
+              </div>
+              <div className={clsx("font-display text-base md:text-lg leading-tight", active && "text-paper")}>
+                {o.style}
+              </div>
             </button>
-          ))}
+          );
+        })}
+      </div>
+
+      {/* === Active Outfit ：杂志大版式 === */}
+      <OutfitSpread
+        outfit={active}
+        photoUrl={photoDataUrl}
+        rating={ratings[active.id] ?? 0}
+        onRate={(v) => setRatings({ ...ratings, [active.id]: v })}
+      />
+
+      <div className="rule-thick mt-20 mb-12" />
+
+      {/* === 整体满意度 === */}
+      <section className="grid grid-cols-12 gap-6 pb-16">
+        <div className="col-span-12 md:col-span-5">
+          <span className="eyebrow">你的反馈</span>
+          <h2 className="text-editorial-md mt-3">
+            这一期，
+            <br />
+            <span className="font-display-italic">合你意吗？</span>
+          </h2>
         </div>
-
-        <OutfitCard
-          outfit={active}
-          rating={ratings[active.id] ?? 0}
-          onRate={(v) => setRatings({ ...ratings, [active.id]: v })}
-        />
-      </section>
-
-      {/* 整体评价 */}
-      <section className="card p-6">
-        <h3 className="font-semibold text-stone-800 mb-3">整体满意度</h3>
-        <p className="text-sm text-stone-500 mb-4">你的反馈将帮助我们优化推荐质量</p>
-        <StarRating value={overall} onChange={setOverall} large />
-        {overall > 0 && (
-          <p className="mt-3 text-sm text-brand-600">
-            感谢你的 {overall} 星反馈！{overall >= 4 ? "我们会继续努力 ✨" : "我们会持续改进算法"}
+        <div className="col-span-12 md:col-span-7">
+          <p className="text-sm text-ink-soft leading-6 mb-6 max-w-md">
+            你的反馈是我们的下一份初稿。它将塑造之后所有推荐的眼光。
           </p>
-        )}
+          <RuleRating value={overall} onChange={setOverall} />
+          {overall > 0 && (
+            <div className="mt-4 font-display italic text-base">
+              {overall >= 4 ? "感谢你 — 我们将继续。" : "已收到 — 我们会继续打磨。"}
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* 操作 */}
-      <section className="flex flex-wrap gap-3 pt-2">
-        <Link href="/" className="btn-ghost">
-          <Home size={16} /> 返回首页
-        </Link>
-        <button
-          className="btn-ghost"
-          onClick={() => {
-            navigator.clipboard?.writeText(window.location.href);
-            alert("结果链接已复制（Demo 不支持持久化）");
-          }}
-        >
-          <Share2 size={16} /> 分享
-        </button>
-        <Link href="/flow/scene" className="btn-primary ml-auto">
-          换个场景重新生成
+      <div className="rule mb-8" />
+
+      {/* === 操作 === */}
+      <section className="flex flex-wrap items-center justify-between gap-4 pb-12">
+        <div className="flex flex-wrap gap-3">
+          <Link href="/" className="btn-ghost">
+            <ArrowLeft size={14} strokeWidth={1.5} /> 回到首页
+          </Link>
+          <button
+            className="btn-ghost"
+            onClick={() => {
+              navigator.clipboard?.writeText(window.location.href);
+              alert("链接已复制（Demo · 暂不持久化）");
+            }}
+          >
+            <Share2 size={14} strokeWidth={1.5} /> 分享
+          </button>
+        </div>
+        <Link href="/flow/scene" className="btn-primary">
+          换个场景
+          <ArrowUpRight size={16} strokeWidth={1.5} />
         </Link>
       </section>
     </div>
   );
 }
 
-function ReportCard({ label, value, sub }: { label: string; value: string; sub: string }) {
+/* ---------------- 子组件 ---------------- */
+
+function ReportCell({
+  index,
+  label,
+  value,
+  sub,
+}: {
+  index: string;
+  label: string;
+  value: string;
+  sub: string;
+}) {
   return (
-    <div className="rounded-xl bg-stone-50 p-4 border border-stone-100">
-      <div className="text-xs text-stone-500 mb-1">{label}</div>
-      <div className="text-lg font-semibold text-stone-800">{value}</div>
-      <div className="text-xs text-stone-500 mt-1">{sub}</div>
+    <div className="bg-paper p-5 md:p-7">
+      <div className="flex items-baseline gap-3 mb-3">
+        <span className="serial-number text-sm">N°{index}</span>
+        <span className="eyebrow">{label}</span>
+      </div>
+      <div className="font-display text-2xl md:text-3xl leading-tight mb-2">
+        <span className="font-display-italic">{value}</span>
+      </div>
+      <div className="text-xs text-ink-soft leading-5">{sub}</div>
     </div>
   );
 }
 
-function OutfitCard({
+function OutfitSpread({
   outfit,
+  photoUrl,
   rating,
   onRate,
 }: {
   outfit: Outfit;
+  photoUrl: string | null;
   rating: number;
   onRate: (v: number) => void;
 }) {
   return (
-    <div className="card p-6 space-y-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="text-xs text-brand-600 font-medium mb-1">
-            {outfit.emoji} {outfit.style}
+    <article className="grid grid-cols-12 gap-6 md:gap-10">
+      {/* 左：照片（如有）+ 风格大字 */}
+      <div className="col-span-12 md:col-span-5">
+        {photoUrl ? (
+          <div className="bg-paper-deep border border-ink/15 p-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={photoUrl}
+              alt="Reference"
+              className="w-full max-h-[520px] object-contain shadow-[0_6px_24px_rgba(26,22,18,0.18)]"
+            />
+            <div className="mt-3 eyebrow text-center">参考肖像</div>
           </div>
-          <h3 className="text-xl font-bold text-stone-800">{outfit.title}</h3>
+        ) : (
+          <div className="bg-paper-deep border border-ink/15 aspect-[3/4] flex items-center justify-center">
+            <span className="text-9xl font-display font-display-italic opacity-15">A</span>
+          </div>
+        )}
+
+        <div className="mt-8">
+          <span className="eyebrow">配色</span>
+          <div className="flex gap-px mt-3 h-12 bg-ink/15">
+            {outfit.colorPalette.map((c, idx) => (
+              <div
+                key={idx}
+                className="flex-1 transition-transform hover:scale-y-110 origin-bottom"
+                style={{ backgroundColor: c }}
+                title={c}
+              />
+            ))}
+          </div>
         </div>
-        <ColorPalette colors={outfit.colorPalette} />
       </div>
 
-      <ul className="space-y-2.5">
-        {outfit.items.map((item, idx) => (
-          <li key={idx} className="flex items-start gap-3 text-sm">
-            <span className="shrink-0 w-14 text-xs text-stone-500 mt-0.5">
-              {ITEM_CATEGORY_LABEL[item.category] ?? item.category}
-            </span>
-            <span className="text-stone-800">
-              {item.description}
-              {(item.color || item.material) && (
-                <span className="ml-2 text-xs text-stone-400">
-                  {item.color ? `· ${item.color}` : ""}
-                  {item.material ? ` · ${item.material}` : ""}
+      {/* 右：内容 */}
+      <div className="col-span-12 md:col-span-7">
+        <div className="flex items-baseline gap-3 mb-3">
+          <span className="serial-number text-sm">{outfit.emoji}</span>
+          <span className="eyebrow">{outfit.style}</span>
+        </div>
+        <h3 className="text-editorial-lg mb-8">
+          <span className="font-display-italic">「{outfit.title}」</span>
+        </h3>
+
+        {/* 单品清单 */}
+        <div className="mb-10">
+          <div className="flex items-baseline gap-3 mb-4">
+            <span className="serial-number text-sm">N°01</span>
+            <span className="eyebrow">单品清单</span>
+          </div>
+          <div className="border-t border-ink/20">
+            {outfit.items.map((item, idx) => (
+              <div
+                key={idx}
+                className="grid grid-cols-12 gap-3 py-4 border-b border-ink/12 items-baseline"
+              >
+                <span className="col-span-3 md:col-span-2 eyebrow">
+                  {ITEM_CATEGORY_LABEL[item.category] ?? item.category}
                 </span>
-              )}
+                <span className="col-span-6 md:col-span-7 font-display text-base md:text-lg leading-tight">
+                  {item.description}
+                </span>
+                <span className="col-span-3 text-xs text-ink-soft text-right">
+                  {item.color}
+                  {item.material && <span className="block opacity-60">{item.material}</span>}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 推荐理由 */}
+        <div>
+          <div className="flex items-baseline gap-3 mb-4">
+            <span className="serial-number text-sm">N°02</span>
+            <span className="eyebrow">推荐理由</span>
+          </div>
+          <p className="font-display text-lg md:text-xl leading-relaxed text-ink">
+            <span className="float-left text-6xl md:text-7xl font-display-italic leading-none mr-3 -mt-1 text-brick">
+              {outfit.reasoning.charAt(0)}
             </span>
-          </li>
-        ))}
-      </ul>
+            {outfit.reasoning.slice(1)}
+          </p>
+        </div>
 
-      <div className="rounded-xl bg-brand-50/60 p-4 border border-brand-100">
-        <div className="text-xs text-brand-700 font-medium mb-1.5">💭 推荐理由</div>
-        <p className="text-sm text-stone-700 leading-6">{outfit.reasoning}</p>
+        {/* 评分 */}
+        <div className="mt-12 pt-6 border-t border-ink/15 flex items-center justify-between">
+          <span className="eyebrow">为这套搭配打分</span>
+          <RuleRating value={rating} onChange={onRate} small />
+        </div>
       </div>
-
-      <div className="flex items-center justify-between pt-2 border-t border-stone-100">
-        <span className="text-sm text-stone-500">这套搭配怎么样？</span>
-        <StarRating value={rating} onChange={onRate} />
-      </div>
-    </div>
+    </article>
   );
 }
 
-function ColorPalette({ colors }: { colors: string[] }) {
-  return (
-    <div className="flex -space-x-1">
-      {colors.map((c, idx) => (
-        <div
-          key={idx}
-          className="w-7 h-7 rounded-full ring-2 ring-white shadow-sm"
-          style={{ backgroundColor: c }}
-          title={c}
-        />
-      ))}
-    </div>
-  );
-}
-
-function StarRating({
+function RuleRating({
   value,
   onChange,
-  large,
+  small,
 }: {
   value: number;
   onChange: (v: number) => void;
-  large?: boolean;
+  small?: boolean;
 }) {
-  const size = large ? 24 : 18;
   return (
-    <div className="flex items-center gap-1">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <button
-          key={i}
-          type="button"
-          onClick={() => onChange(i)}
-          className="text-stone-300 hover:text-amber-400 transition"
-        >
-          <Star
-            size={size}
-            className={clsx(i <= value && "fill-amber-400 text-amber-400")}
-          />
-        </button>
-      ))}
+    <div className={clsx("flex items-center", small ? "gap-1.5" : "gap-2")}>
+      {[1, 2, 3, 4, 5].map((i) => {
+        const active = i <= value;
+        return (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onChange(i)}
+            className={clsx(
+              "transition-all duration-200 group",
+              small ? "px-1.5" : "px-2"
+            )}
+            aria-label={`${i} 分`}
+          >
+            <div
+              className={clsx(
+                "transition-all",
+                small ? "h-px w-7" : "h-px w-12",
+                active ? "bg-brick" : "bg-ink/20 group-hover:bg-ink/50"
+              )}
+              style={active ? { height: small ? "2px" : "3px" } : undefined}
+            />
+            <div
+              className={clsx(
+                "text-center mt-1 font-display",
+                small ? "text-xs" : "text-sm",
+                active ? "text-brick" : "text-ink/40"
+              )}
+            >
+              {i}
+            </div>
+          </button>
+        );
+      })}
     </div>
   );
 }

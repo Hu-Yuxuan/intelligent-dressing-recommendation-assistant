@@ -78,7 +78,7 @@ export async function runRealAnalyze(args: {
       },
     ],
     temperature: 0.3,
-    timeoutMs: 90_000,
+    timeoutMs: 120_000,
   });
 
   let report: BodyReport;
@@ -108,12 +108,12 @@ export async function runRealAnalyze(args: {
     messages: [
       {
         role: "system",
-        content: "你是一位资深造型师，输出严格遵循 JSON 格式，不输出多余内容。",
+        content: "你是一位资深造型师，输出严格遵循 JSON 格式，不输出多余内容。直接输出 JSON，无需思考过程。",
       },
       { role: "user", content: outfitPrompt },
     ],
     temperature: 0.85,
-    timeoutMs: 90_000,
+    timeoutMs: 180_000,
     responseFormat: "json_object",
   });
 
