@@ -8,6 +8,14 @@ import type {
   UserProfile,
 } from "./types";
 
+export type TryOnStatus = "idle" | "loading" | "done" | "error";
+
+export interface TryOnState {
+  status: TryOnStatus;
+  url?: string;
+  error?: string;
+}
+
 interface FlowState {
   profile: Partial<UserProfile>;
   photoDataUrl: string | null;
@@ -18,6 +26,7 @@ interface FlowState {
   costMs: number | null;
   loading: boolean;
   error: string | null;
+  tryOnImages: Record<string, TryOnState>;
 
   setProfile: (p: Partial<UserProfile>) => void;
   setPhoto: (url: string | null) => void;
@@ -27,6 +36,8 @@ interface FlowState {
   setMeta: (m: { mode?: "real" | "mock" | null; costMs?: number | null }) => void;
   setLoading: (v: boolean) => void;
   setError: (e: string | null) => void;
+  setTryOn: (outfitId: string, state: TryOnState) => void;
+  resetTryOn: () => void;
   reset: () => void;
 }
 
@@ -40,6 +51,7 @@ export const useFlowStore = create<FlowState>((set) => ({
   costMs: null,
   loading: false,
   error: null,
+  tryOnImages: {},
 
   setProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p } })),
   setPhoto: (url) => set({ photoDataUrl: url }),
@@ -53,6 +65,11 @@ export const useFlowStore = create<FlowState>((set) => ({
     })),
   setLoading: (v) => set({ loading: v }),
   setError: (e) => set({ error: e }),
+  setTryOn: (outfitId, state) =>
+    set((s) => ({
+      tryOnImages: { ...s.tryOnImages, [outfitId]: state },
+    })),
+  resetTryOn: () => set({ tryOnImages: {} }),
   reset: () =>
     set({
       profile: {},
@@ -64,5 +81,6 @@ export const useFlowStore = create<FlowState>((set) => ({
       costMs: null,
       loading: false,
       error: null,
+      tryOnImages: {},
     }),
 }));

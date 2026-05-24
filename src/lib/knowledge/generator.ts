@@ -5,7 +5,7 @@
  *      每个 batch 让 LLM 输出 8-10 条结构化规则，避免一次输出过长。
  */
 
-import { callChat, extractJSON, getModels } from "../llm";
+import { extractJSON, getModelGateway } from "../modelGateway";
 import { log } from "../logger";
 import type { BodyShape, ColorSeason, OutfitRule, RuleCategory, StyleTag } from "./types";
 
@@ -189,21 +189,16 @@ interface RawRule {
  * 执行单个 batch，返回结构化规则
  */
 export async function generateBatch(batch: GenBatch): Promise<OutfitRule[]> {
-  const { textModel } = getModels();
+  const gateway = getModelGateway();
   log.info(`[gen] ▶ ${batch.topic}`);
 
-  const raw = await callChat({
-    model: textModel,
-    messages: [
-      {
-        role: "system",
-        content: "你是一位严谨的时装造型专家，输出严格遵循 JSON 格式，不输出多余内容。",
-      },
-      { role: "user", content: batch.prompt },
-    ],
+  const raw = await gateway.text({
+    prompt: batch.prompt,
+    systemPrompt:
+      "你是一位严谨的时装造型专家，输出严格遵循 JSON 格式，不输出多余内容。",
     temperature: 0.7,
     timeoutMs: 180_000,
-    responseFormat: "json_object",
+    jsonMode: true,
   });
 
   const parsed = extractJSON<RawRule[] | { rules: RawRule[] }>(raw);

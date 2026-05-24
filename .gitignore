@@ -37,6 +37,9 @@ logs/
 # knowledge base (regenerate via `npm run seed:knowledge`)
 data/
 
+# virtual try-on generated images (regenerated on demand)
+public/tryon/
+
 # vercel
 .vercel
 

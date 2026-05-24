@@ -5,14 +5,27 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { RefreshCw, Share2, ArrowLeft, ArrowUpRight } from "lucide-react";
 import clsx from "clsx";
-import { useFlowStore } from "@/lib/store";
-import { ITEM_CATEGORY_LABEL } from "@/lib/mock";
+import { useFlowStore, type TryOnState } from "@/lib/store";
+import { ITEM_CATEGORY_LABEL } from "@/lib/uiLabels";
 import type { Outfit, UserProfile } from "@/lib/types";
 
 export default function ResultPage() {
   const router = useRouter();
-  const { result, profile, scene, styles, setResult, setLoading, setMeta, photoDataUrl, mode, costMs } =
-    useFlowStore();
+  const {
+    result,
+    profile,
+    scene,
+    styles,
+    setResult,
+    setLoading,
+    setMeta,
+    photoDataUrl,
+    mode,
+    costMs,
+    tryOnImages,
+    setTryOn,
+    resetTryOn,
+  } = useFlowStore();
   const [activeIdx, setActiveIdx] = useState(0);
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [overall, setOverall] = useState<number>(0);
@@ -22,12 +35,66 @@ export default function ResultPage() {
     if (!result) router.replace("/flow/profile");
   }, [result, router]);
 
+  // 自动并发触发 3 套搭配的虚拟试穿生成
+  useEffect(() => {
+    if (!result?.outfits || !photoDataUrl) return;
+    result.outfits.forEach((outfit) => {
+      // 已经在生成中或已完成，跳过
+      const existing = tryOnImages[outfit.id];
+      if (existing && existing.status !== "error") return;
+
+      setTryOn(outfit.id, { status: "loading" });
+      fetch("/api/tryon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outfitId: outfit.id,
+          outfit,
+          imageDataUrl: photoDataUrl,
+        }),
+      })
+        .then(async (r) => {
+          const j = await r.json();
+          if (!r.ok || !j.ok) throw new Error(j.error ?? "试穿生成失败");
+          setTryOn(outfit.id, { status: "done", url: j.url });
+        })
+        .catch((e: Error) => {
+          setTryOn(outfit.id, { status: "error", error: e.message });
+        });
+    });
+    // 仅依赖 result.generatedAt 与 photo 防止 setTryOn 引发循环
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result?.generatedAt, photoDataUrl]);
+
+  function retryTryOn(outfit: Outfit) {
+    if (!photoDataUrl) return;
+    setTryOn(outfit.id, { status: "loading" });
+    fetch("/api/tryon", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        outfitId: outfit.id,
+        outfit,
+        imageDataUrl: photoDataUrl,
+      }),
+    })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok || !j.ok) throw new Error(j.error ?? "试穿生成失败");
+        setTryOn(outfit.id, { status: "done", url: j.url });
+      })
+      .catch((e: Error) => {
+        setTryOn(outfit.id, { status: "error", error: e.message });
+      });
+  }
+
   if (!result) return null;
 
   async function regenerate() {
     if (!scene || !profile.height) return;
     setRefreshing(true);
     setLoading(true);
+    resetTryOn();
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -203,6 +270,8 @@ export default function ResultPage() {
         photoUrl={photoDataUrl}
         rating={ratings[active.id] ?? 0}
         onRate={(v) => setRatings({ ...ratings, [active.id]: v })}
+        tryOn={tryOnImages[active.id]}
+        onRetryTryOn={() => retryTryOn(active)}
       />
 
       <div className="rule-thick mt-20 mb-12" />
@@ -336,25 +405,71 @@ function OutfitSpread({
   photoUrl,
   rating,
   onRate,
+  tryOn,
+  onRetryTryOn,
 }: {
   outfit: Outfit;
   photoUrl: string | null;
   rating: number;
   onRate: (v: number) => void;
+  tryOn?: TryOnState;
+  onRetryTryOn?: () => void;
 }) {
+  const tryOnStatus = tryOn?.status ?? "idle";
   return (
     <article className="grid grid-cols-12 gap-6 md:gap-10">
-      {/* 左：照片（如有）+ 风格大字 */}
+      {/* 左：原照缩略 + 试穿大图 + 配色 */}
       <div className="col-span-12 md:col-span-5">
         {photoUrl ? (
           <div className="bg-paper-deep border border-ink/15 p-3">
+            {/* 原照缩略图 */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={photoUrl}
               alt="Reference"
-              className="w-full max-h-[520px] object-contain shadow-[0_6px_24px_rgba(26,22,18,0.18)]"
+              className="w-full max-h-[140px] object-contain opacity-90"
             />
-            <div className="mt-3 eyebrow text-center">参考肖像</div>
+            <div className="mt-2 mb-3 eyebrow text-center">参考肖像 · 原图</div>
+
+            {/* 分隔线 */}
+            <div className="h-px bg-ink/15 mb-3" />
+
+            {/* 试穿生成区 */}
+            <div className="relative bg-paper border border-ink/10 aspect-[3/4] flex items-center justify-center overflow-hidden">
+              {tryOnStatus === "done" && tryOn?.url ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={tryOn.url}
+                    alt="AI Try-On"
+                    className="w-full h-full object-contain shadow-[0_6px_24px_rgba(26,22,18,0.18)] animate-fade-in"
+                  />
+                </>
+              ) : tryOnStatus === "error" ? (
+                <div className="text-center px-6">
+                  <div className="eyebrow text-brick mb-3">生成失败</div>
+                  <div className="text-xs text-ink-soft leading-5 mb-4">
+                    {tryOn?.error ?? "试穿图未能生成"}
+                  </div>
+                  <button onClick={onRetryTryOn} className="btn-ghost text-xs">
+                    <RefreshCw size={12} strokeWidth={1.5} /> 重试
+                  </button>
+                </div>
+              ) : (
+                <div className="text-center px-6 animate-pulse">
+                  <div className="serial-number text-3xl mb-4 opacity-40">N°{outfit.emoji}</div>
+                  <div className="eyebrow mb-2">AI 试穿生成中</div>
+                  <div className="text-[0.7rem] text-ink-soft leading-5">
+                    正以你的肖像与本套搭配
+                    <br />
+                    合成试穿效果，请稍候…
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="mt-3 eyebrow text-center">
+              {tryOnStatus === "done" ? "AI 试穿 · 仅供参考" : "AI 试穿"}
+            </div>
           </div>
         ) : (
           <div className="bg-paper-deep border border-ink/15 aspect-[3/4] flex items-center justify-center">

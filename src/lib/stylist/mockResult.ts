@@ -5,7 +5,13 @@ import type {
   Scene,
   StylePreference,
   UserProfile,
-} from "./types";
+} from "../types";
+
+/**
+ * Mock 搭配生成 —— 当 LLM 不可用（无 API key、无图片、forceMock）时使用。
+ *
+ * 不调用任何外部服务，纯本地确定性逻辑。同样的 (profile, selection, seed) 必出同样的 AnalyzeResult。
+ */
 
 const SHAPES = ["梨形", "苹果形", "沙漏形", "H 形", "倒三角"] as const;
 
@@ -70,12 +76,13 @@ function buildReport(profile: UserProfile, seed: number): BodyReport {
     bodyType: {
       shape,
       description: `${shapeDesc[shape]}（参考身材 ${bmiTag}）`,
-      confidence: 0.78 + ((seed % 15) / 100),
+      confidence: 0.78 + (seed % 15) / 100,
     },
     proportion: {
       headBodyRatio: profile.height >= 170 ? "1:7.2" : "1:6.8",
       legTorsoRatio: `腿长占比约 ${50 + (seed % 5)}%`,
-      comment: profile.height >= 170 ? "整体比例修长" : "比例匀称，可通过高腰穿搭进一步拉长腿部",
+      comment:
+        profile.height >= 170 ? "整体比例修长" : "比例匀称，可通过高腰穿搭进一步拉长腿部",
     },
     skinTone: { tone: skin.tone, seasonPalette: skin.palette },
     faceShape: pick(["鹅蛋脸", "圆脸", "方脸", "心形脸", "长脸"], seed + 1),
@@ -231,7 +238,15 @@ function pickStyles(selected: StylePreference[]): StylePreference[] {
     return ["minimal", "french", "korean"];
   }
   const filled = [...selected];
-  const pool: StylePreference[] = ["minimal", "french", "korean", "japanese", "street", "vintage", "neutral"];
+  const pool: StylePreference[] = [
+    "minimal",
+    "french",
+    "korean",
+    "japanese",
+    "street",
+    "vintage",
+    "neutral",
+  ];
   for (const s of pool) {
     if (filled.length >= 3) break;
     if (!filled.includes(s)) filled.push(s);
@@ -239,7 +254,10 @@ function pickStyles(selected: StylePreference[]): StylePreference[] {
   return filled.slice(0, 3);
 }
 
-export function buildMockResult(
+/**
+ * 生成 mock 推荐结果。同 (profile, selection, seed) 永远确定性返回。
+ */
+export function buildMockRecommendation(
   profile: UserProfile,
   selection: { scene: Scene; styles: StylePreference[] },
   seed: number = Math.floor(Math.random() * 1000)
@@ -266,25 +284,3 @@ export function buildMockResult(
     generatedAt: new Date().toISOString(),
   };
 }
-
-export const STYLE_OPTIONS: { value: StylePreference; label: string }[] = (
-  Object.keys(STYLE_LABEL) as StylePreference[]
-).map((v) => ({ value: v, label: STYLE_LABEL[v] }));
-
-export const SCENE_OPTIONS: { value: Scene; label: string; sub: string }[] = [
-  { value: "commute", label: "通勤", sub: "上班 / 开会" },
-  { value: "date", label: "约会", sub: "见面 / 纪念日" },
-  { value: "casual", label: "休闲", sub: "周末 / 逛街" },
-  { value: "vacation", label: "度假", sub: "旅行 / 海边" },
-  { value: "formal", label: "正式", sub: "婚礼 / 面试" },
-];
-
-export const ITEM_CATEGORY_LABEL: Record<string, string> = {
-  top: "上衣",
-  bottom: "下装",
-  shoes: "鞋履",
-  bag: "包袋",
-  accessory: "配饰",
-  outerwear: "外套",
-  dress: "连衣裙",
-};
